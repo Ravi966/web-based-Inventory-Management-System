@@ -1,0 +1,2013 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inventory Management</title>
+  <style>
+    :root {
+      --bg:            #F8FAFC;
+      --card:          #FFFFFF;
+      --text:          #1E293B;
+      --muted:         #64748B;
+      --muted-2:       #94A3B8;
+      --border:        #E2E8F0;
+      --border-soft:   #F1F5F9;
+      --primary:       #2563EB;
+      --primary-dark:  #1D4ED8;
+      --primary-soft:  #EFF6FF;
+      --success:       #16A34A;
+      --success-soft:  #DCFCE7;
+      --danger:        #DC2626;
+      --danger-soft:   #FEE2E2;
+      --radius:        14px;
+      --shadow-card:   0 1px 2px rgba(15,23,42,.04), 0 12px 28px -20px rgba(15,23,42,.28);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                   "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ---------- Top bar ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,.94);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1280px; margin: 0 auto; padding: 0 20px;
+      height: 62px; display: flex; align-items: center; gap: 22px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 700; font-size: 14.5px; letter-spacing: -.01em; white-space: nowrap;
+    }
+    .brand-mark {
+      width: 30px; height: 30px; border-radius: 9px;
+      background: linear-gradient(135deg, #2563EB 0%, #60A5FA 100%);
+      display: grid; place-items: center; color: #fff;
+      font-size: 13px; font-weight: 800; letter-spacing: -.02em;
+      box-shadow: 0 2px 6px rgba(37,99,235,.35);
+    }
+    .tabs { display: flex; gap: 4px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      appearance: none; border: 0; background: transparent; cursor: pointer;
+      padding: 9px 15px; border-radius: 9px;
+      font-family: inherit; font-size: 13.5px; font-weight: 600;
+      color: var(--muted); white-space: nowrap;
+      transition: background .15s ease, color .15s ease;
+    }
+    .tab:hover { background: var(--border-soft); color: var(--text); }
+    .tab.active { background: var(--primary-soft); color: var(--primary); }
+
+    /* ---------- Layout ---------- */
+    main { max-width: 1280px; margin: 0 auto; padding: 24px 20px 72px; }
+    .view { display: none; }
+    .view.active { display: block; animation: fadeUp .18s ease both; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(5px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow-card); overflow: hidden;
+    }
+    .card-head { padding: 20px 22px 16px; border-bottom: 1px solid var(--border-soft); }
+    .card-head.row {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
+    }
+    h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+    .sub { margin: 5px 0 0; color: var(--muted); font-size: 12.5px; max-width: 640px; }
+
+    /* ---------- Tables ---------- */
+    .table-wrap { width: 100%; overflow-x: auto; }
+    .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .table th {
+      text-align: left; font-size: 10.5px; letter-spacing: .07em;
+      text-transform: uppercase; color: var(--muted); font-weight: 700;
+      padding: 12px 22px; background: #FBFDFF;
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    .table td {
+      padding: 10px 22px; border-bottom: 1px solid var(--border-soft);
+      vertical-align: middle;
+    }
+    .table tbody tr:hover { background: #FAFCFF; }
+    .table tbody tr:last-child td { border-bottom: 0; }
+    .table .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .table th.num { text-align: right; }
+    .cell-name { font-weight: 600; }
+    .cell-mono { font-variant-numeric: tabular-nums; color: #475569; white-space: nowrap; }
+    .empty-row td {
+      text-align: center; color: var(--muted-2); padding: 44px 20px;
+      font-size: 13px; font-weight: 500;
+    }
+    .table-foot {
+      padding: 11px 22px; border-top: 1px solid var(--border-soft);
+      background: #FBFDFF; color: var(--muted);
+      font-size: 12px; font-weight: 500;
+    }
+
+    /* ---------- Form controls ---------- */
+    input[type="text"], input[type="search"], input[type="date"], select {
+      width: 100%; padding: 10px 12px;
+      font-family: inherit; font-size: 13.5px; color: var(--text);
+      background: #fff; border: 1px solid var(--border);
+      border-radius: 10px; outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    input:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37,99,235,.15);
+    }
+    input::placeholder { color: var(--muted-2); }
+    select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2364748B' d='M1.4.6 6 5.2 10.6.6 12 2 6 8 0 2z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 13px center;
+      padding-right: 34px; cursor: pointer;
+    }
+
+    .form-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px; padding: 20px 22px 22px;
+    }
+    .field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    label { font-size: 12px; font-weight: 700; color: #334155; letter-spacing: .01em; }
+    label .req { color: var(--danger); }
+    label .opt { font-weight: 500; color: var(--muted-2); }
+    .err { color: var(--danger); font-size: 12px; font-weight: 500; }
+    .err:empty { display: none; }
+    .form-actions {
+      grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; padding-top: 2px;
+    }
+
+    .btn {
+      appearance: none; border: 1px solid transparent; border-radius: 10px;
+      padding: 10px 17px; font-family: inherit; font-size: 13.5px; font-weight: 600;
+      line-height: 1.2; cursor: pointer;
+      transition: background .15s ease, border-color .15s ease,
+                  box-shadow .15s ease, transform .08s ease;
+    }
+    .btn.primary {
+      background: var(--primary); color: #fff;
+      box-shadow: 0 1px 2px rgba(37,99,235,.3);
+    }
+    .btn.primary:hover { background: var(--primary-dark); }
+    .btn.primary:active { transform: translateY(1px); }
+    .btn.ghost { background: #fff; border-color: var(--border); color: var(--text); }
+    .btn.ghost:hover { background: var(--bg); border-color: #CBD5E1; }
+    .btn.sm { padding: 7px 12px; font-size: 12.5px; }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+
+    .search input { width: 250px; }
+
+    .readonly {
+      display: flex; align-items: center; gap: 9px;
+      min-height: 41px; padding: 10px 12px;
+      background: var(--bg); border: 1px dashed #CBD5E1; border-radius: 10px;
+      font-size: 14px; font-weight: 700; color: #334155;
+      font-variant-numeric: tabular-nums;
+    }
+    .readonly .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted-2); flex: 0 0 auto; }
+    .readonly.pos .dot { background: var(--success); }
+    .readonly.zero .dot { background: var(--danger); }
+
+    /* ---------- Combobox ---------- */
+    .combo { position: relative; }
+    .combo-list {
+      position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+      z-index: 30; display: none; max-height: 268px; overflow-y: auto;
+      padding: 6px; background: #fff; border: 1px solid var(--border);
+      border-radius: 11px;
+      box-shadow: 0 18px 36px -18px rgba(15,23,42,.45);
+    }
+    .combo-list.open { display: block; }
+    .combo-opt {
+      padding: 9px 11px; border-radius: 7px; font-size: 13.5px; cursor: pointer;
+      transition: background .1s ease;
+    }
+    .combo-opt:hover, .combo-opt.active {
+      background: var(--primary-soft); color: var(--primary-dark);
+    }
+    .combo-empty { padding: 13px 11px; color: var(--muted-2); font-size: 13px; }
+
+    /* ---------- Image thumbnails ---------- */
+    .thumb-btn {
+      width: 46px; height: 46px; padding: 0;
+      border: 1px solid var(--border); border-radius: 10px;
+      background: var(--bg); cursor: pointer; overflow: hidden;
+      display: grid; place-items: center;
+      transition: border-color .15s ease, transform .1s ease, box-shadow .15s ease;
+    }
+    .thumb-btn:hover {
+      border-color: var(--primary); transform: translateY(-1px);
+      box-shadow: 0 6px 14px -8px rgba(37,99,235,.6);
+    }
+    .thumb-btn:active { transform: translateY(0); }
+    .thumb-btn.lg { width: 86px; height: 86px; border-radius: 12px; }
+    .thumb-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-empty {
+      font-size: 10.5px; font-weight: 600; color: var(--muted-2);
+      text-align: center; padding: 0 5px; line-height: 1.25;
+    }
+    .img-fallback {
+      width: 100%; height: 100%;
+      display: grid; place-items: center;
+      background: #F1F5F9; color: var(--muted-2);
+      font-size: 10px; font-weight: 700; letter-spacing: .05em;
+      padding: 4px; text-align: center;
+    }
+    .image-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .image-meta { font-size: 12.5px; color: var(--muted); max-width: 420px; }
+
+    /* ---------- Master Data editable cells ---------- */
+    .table select.mfg-select {
+      width: 116px; padding: 6px 26px 6px 8px;
+      font-family: inherit; font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid transparent; background-color: transparent;
+      border-radius: 8px; color: var(--text); cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%2364748B' d='M1 .4 5 4.4 9 .4 10 1.4 5 5.8 0 1.4z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 9px center;
+      transition: border-color .15s ease, background-color .15s ease;
+    }
+    .table select.mfg-select:hover { border-color: var(--border); background-color: var(--bg); }
+    .table select.mfg-select:focus {
+      border-color: var(--primary); background-color: #fff; outline: none;
+      box-shadow: 0 0 0 3px rgba(37,99,235,.15);
+    }
+    .table input.mfg-date {
+      display: block; width: 152px; margin-top: 6px;
+      padding: 6px 8px; font-family: inherit; font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid transparent; background: transparent;
+      border-radius: 8px; color: var(--text); cursor: pointer;
+      transition: border-color .15s ease, background-color .15s ease;
+    }
+    .table input.mfg-date:hover { border-color: var(--border); background: var(--bg); }
+    .table input.mfg-date:focus {
+      border-color: var(--primary); background: #fff; outline: none;
+      box-shadow: 0 0 0 3px rgba(37,99,235,.15);
+    }
+    .table input.mrp-cell {
+      width: 100px; padding: 6px 8px;
+      font-family: inherit; font-size: 13px;
+      font-variant-numeric: tabular-nums; text-align: right;
+      border: 1px solid transparent; background: transparent;
+      border-radius: 8px; color: var(--text);
+      transition: border-color .15s ease, background-color .15s ease;
+    }
+    .table input.mrp-cell:hover { border-color: var(--border); background: var(--bg); }
+    .table input.mrp-cell:focus {
+      border-color: var(--primary); background: #fff; outline: none;
+      box-shadow: 0 0 0 3px rgba(37,99,235,.15);
+    }
+    .table input.mrp-cell::placeholder { color: var(--muted-2); }
+
+    /* ---------- Stock badge ---------- */
+    .stock-badge {
+      display: inline-block; min-width: 44px; padding: 3px 10px;
+      border-radius: 999px; font-size: 12.5px; font-weight: 700;
+      text-align: center; font-variant-numeric: tabular-nums;
+    }
+    .stock-badge.pos { background: var(--success-soft); color: #15803D; }
+    .stock-badge.neg { background: var(--danger-soft); color: #B91C1C; }
+
+    /* ---------- History controls ---------- */
+    .history-controls {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      padding: 16px 22px; border-bottom: 1px solid var(--border-soft);
+    }
+    .segmented {
+      display: inline-flex; gap: 3px; padding: 3px;
+      background: var(--border-soft); border-radius: 11px;
+    }
+    .seg {
+      border: 0; background: transparent; padding: 8px 17px; border-radius: 9px;
+      font-family: inherit; font-size: 13px; font-weight: 600;
+      color: var(--muted); cursor: pointer;
+      transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+    }
+    .seg:hover { color: var(--text); }
+    .seg.active {
+      background: #fff; color: var(--primary);
+      box-shadow: 0 1px 2px rgba(15,23,42,.12);
+    }
+    .date-range { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .date-range label {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 12px; font-weight: 600; color: #475569;
+    }
+    .date-range input { width: auto; padding: 7px 10px; font-size: 12.5px; }
+    .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      border: 1px solid var(--border); background: #fff;
+      padding: 6px 15px; border-radius: 999px;
+      font-family: inherit; font-size: 12.5px; font-weight: 600;
+      color: var(--muted); cursor: pointer;
+      transition: background .15s ease, color .15s ease, border-color .15s ease;
+    }
+    .pill:hover { border-color: #CBD5E1; color: var(--text); }
+    .pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    /* ---------- Image modal ---------- */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 100;
+      display: grid; place-items: center; padding: 20px;
+      background: rgba(15,23,42,.52); opacity: 0; pointer-events: none;
+      transition: opacity .18s ease;
+    }
+    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+    .modal {
+      width: min(620px, 100%); max-height: calc(100vh - 40px); overflow-y: auto;
+      background: #fff; border-radius: 16px;
+      box-shadow: 0 34px 68px -26px rgba(15,23,42,.55);
+      transform: scale(.97); transition: transform .18s ease;
+    }
+    .modal-backdrop.open .modal { transform: scale(1); }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 16px 20px; border-bottom: 1px solid var(--border-soft);
+    }
+    .modal-head h3 {
+      margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .icon-btn {
+      flex: 0 0 auto; width: 32px; height: 32px;
+      border: 0; border-radius: 8px; background: var(--border-soft);
+      color: #475569; font-size: 14px; line-height: 1; cursor: pointer;
+      transition: background .15s ease;
+    }
+    .icon-btn:hover { background: var(--border); }
+    .modal-preview {
+      min-height: 250px; padding: 22px;
+      display: grid; place-items: center; gap: 12px; background: var(--bg);
+    }
+    .preview-wrap { width: 100%; display: grid; place-items: center; }
+    .preview-wrap img {
+      max-width: 100%; max-height: 52vh; border-radius: 10px; background: #fff;
+      box-shadow: 0 6px 22px -14px rgba(15,23,42,.6);
+    }
+    .modal-preview .img-fallback {
+      width: 190px; height: 145px; border-radius: 10px; font-size: 12px;
+    }
+    .preview-empty { color: var(--muted-2); font-size: 13px; font-weight: 500; }
+    .preview-link {
+      font-size: 12.5px; font-weight: 600;
+      color: var(--primary); text-decoration: none;
+    }
+    .preview-link:hover { text-decoration: underline; }
+    .modal-foot { padding: 18px 20px 22px; display: grid; gap: 12px; }
+    .dropzone {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      padding: 15px; border: 1px dashed #CBD5E1; border-radius: 12px;
+      background: #FBFDFF;
+      transition: border-color .15s ease, background .15s ease;
+    }
+    .dropzone.drag { border-color: var(--primary); background: var(--primary-soft); }
+    .hint { color: var(--muted); font-size: 12.5px; }
+    .modal-progress {
+      display: none; align-items: center; gap: 9px;
+      color: var(--primary); font-size: 13px; font-weight: 600;
+    }
+    .modal-progress.on { display: flex; }
+
+    /* ---------- Spinners ---------- */
+    .spinner {
+      display: inline-block; width: 14px; height: 14px;
+      border: 2px solid #BFDBFE; border-top-color: var(--primary);
+      border-radius: 50%; animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- Boot overlay ---------- */
+    #boot {
+      position: fixed; inset: 0; z-index: 150;
+      display: grid; place-items: center; background: var(--bg);
+      transition: opacity .25s ease;
+    }
+    #boot.hidden { opacity: 0; pointer-events: none; }
+    .boot-inner {
+      display: flex; flex-direction: column; align-items: center; gap: 15px;
+      color: var(--muted); font-size: 13px; font-weight: 600;
+    }
+    .boot-spinner {
+      width: 30px; height: 30px;
+      border: 3px solid #DBEAFE; border-top-color: var(--primary);
+      border-radius: 50%; animation: spin .7s linear infinite;
+    }
+
+    /* ---------- Toasts ---------- */
+    #toastHost {
+      position: fixed; right: 18px; bottom: 18px; z-index: 200;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      max-width: 340px; padding: 11px 16px; border-radius: 10px;
+      background: #0F172A; color: #fff; font-size: 13px; font-weight: 500;
+      box-shadow: 0 18px 34px -14px rgba(15,23,42,.55);
+      animation: toastIn .2s ease both;
+    }
+    .toast.success { background: #15803D; }
+    .toast.error   { background: #B91C1C; }
+    .toast.leaving {
+      opacity: 0; transform: translateY(6px);
+      transition: opacity .25s ease, transform .25s ease;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 880px) {
+      .topbar-inner { height: auto; padding: 10px 14px; flex-wrap: wrap; gap: 10px; }
+      .tabs { margin-left: 0; width: 100%; }
+      main { padding: 16px 12px 56px; }
+      .form-grid { grid-template-columns: 1fr; padding: 16px; }
+      .card-head, .history-controls { padding-left: 16px; padding-right: 16px; }
+      .table th, .table td { padding-left: 16px; padding-right: 16px; }
+      .search input { width: 100%; }
+      .search { width: 100%; }
+      .date-range { width: 100%; }
+      .modal-preview { min-height: 200px; padding: 16px; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">IM</span>
+        <span>Inventory Manager</span>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Main navigation">
+        <button type="button" class="tab active" data-tab="master"  role="tab">Master Data</button>
+        <button type="button" class="tab"        data-tab="inward"  role="tab">InWard</button>
+        <button type="button" class="tab"        data-tab="outward" role="tab">OutWard</button>
+        <button type="button" class="tab"        data-tab="history" role="tab">History</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ==================================================================
+         TAB 1 : MASTER DATA
+         ================================================================== -->
+    <section class="view active" id="view-master">
+      <div class="card">
+        <div class="card-head row">
+          <div>
+            <h2>Master Data</h2>
+            <p class="sub">
+              Choose a manufacture age (<strong>1+</strong> / <strong>0-6</strong> / <strong>6-12</strong>)
+              or pick an exact date. Edit MRP inline. Click a design image to preview or replace the file.
+            </p>
+          </div>
+          <div class="search">
+            <input type="search" id="masterSearch" placeholder="Search items&hellip;"
+                   autocomplete="off" aria-label="Search items">
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Item Name</th>
+                <th>Manufacture Date</th>
+                <th>Design Image</th>
+                <th class="num">Current QTY</th>
+                <th class="num">Live Stock</th>
+                <th class="num">MRP</th>
+              </tr>
+            </thead>
+            <tbody id="masterBody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-foot" id="masterFoot">Loading&hellip;</div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 2 : INWARD
+         ================================================================== -->
+    <section class="view" id="view-inward">
+      <div class="card">
+        <div class="card-head">
+          <h2>InWard &mdash; Stock Entry</h2>
+          <p class="sub">
+            Record incoming stock. Live stock, MRP, and the design image are pulled
+            from Master Data automatically when an item is selected.
+          </p>
+        </div>
+
+        <form class="form-grid" id="inwardForm" novalidate>
+
+          <div class="field full">
+            <label for="inItemInput">Item Name <span class="req">*</span></label>
+            <div class="combo">
+              <input type="text" id="inItemInput" class="combo-input"
+                     placeholder="Search and select an item&hellip;"
+                     autocomplete="off" spellcheck="false">
+              <div class="combo-list" id="inItemList"></div>
+            </div>
+            <div class="err" id="inItemErr"></div>
+          </div>
+
+          <div class="field">
+            <label>Live Stock</label>
+            <div class="readonly" id="inLiveStock">
+              <span class="dot"></span>
+              <span class="ro-value">&mdash;</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="inMfgSelect">Manufacture Date <span class="opt">(optional)</span></label>
+            <select id="inMfgSelect">
+              <option value="">Select age</option>
+              <option value="1+">1+</option>
+              <option value="0-6">0-6</option>
+              <option value="6-12">6-12</option>
+              <option value="__DATE__">Date</option>
+            </select>
+            <input type="date" id="inMfgDate" style="display:none;">
+          </div>
+
+          <div class="field">
+            <label for="inQty">QTY <span class="req">*</span></label>
+            <input type="text" id="inQty" inputmode="numeric" pattern="[0-9]*"
+                   placeholder="0" autocomplete="off">
+            <div class="err" id="inQtyErr"></div>
+          </div>
+
+          <div class="field">
+            <label for="inType">Product Type <span class="req">*</span></label>
+            <select id="inType">
+              <option value="">Select type</option>
+              <option value="FG">FG</option>
+              <option value="SAMPLE">SAMPLE</option>
+            </select>
+            <div class="err" id="inTypeErr"></div>
+          </div>
+
+          <!-- MRP (only shown for FG) -->
+          <div class="field full" id="inMrpField" style="display:none;">
+            <label for="inMrp">MRP <span class="opt">(optional)</span></label>
+            <input type="text" id="inMrp" inputmode="decimal"
+                   placeholder="0.00" autocomplete="off">
+            <div class="err" id="inMrpErr"></div>
+          </div>
+
+          <div class="field full">
+            <label>Image <span class="opt">(click to preview or update)</span></label>
+            <div class="image-row">
+              <button type="button" class="thumb-btn lg" id="inImageBtn"
+                      aria-label="Preview or update the design image">
+                <span class="thumb-empty">No image</span>
+              </button>
+              <div class="image-meta" id="inImageMeta">
+                Select an item to load its design image.
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn primary" id="inSubmitBtn">Save InWard Entry</button>
+            <button type="button" class="btn ghost" id="inResetBtn">Reset</button>
+          </div>
+
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 3 : OUTWARD
+         ================================================================== -->
+    <section class="view" id="view-outward">
+      <div class="card">
+        <div class="card-head">
+          <h2>OutWard &mdash; Stock Dispatch</h2>
+          <p class="sub">
+            Record dispatched stock. Live stock and MRP are pulled from Master Data
+            when an item is selected.
+          </p>
+        </div>
+
+        <form class="form-grid" id="outwardForm" novalidate>
+
+          <div class="field full">
+            <label for="outItemInput">Item Name <span class="req">*</span></label>
+            <div class="combo">
+              <input type="text" id="outItemInput" class="combo-input"
+                     placeholder="Search and select an item&hellip;"
+                     autocomplete="off" spellcheck="false">
+              <div class="combo-list" id="outItemList"></div>
+            </div>
+            <div class="err" id="outItemErr"></div>
+          </div>
+
+          <div class="field">
+            <label>Live Stock</label>
+            <div class="readonly" id="outLiveStock">
+              <span class="dot"></span>
+              <span class="ro-value">&mdash;</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="outQty">QTY <span class="req">*</span></label>
+            <input type="text" id="outQty" inputmode="numeric" pattern="[0-9]*"
+                   placeholder="0" autocomplete="off">
+            <div class="err" id="outQtyErr"></div>
+          </div>
+
+          <div class="field">
+            <label for="outType">Product Type <span class="req">*</span></label>
+            <select id="outType">
+              <option value="">Select type</option>
+              <option value="FG">FG</option>
+              <option value="SAMPLE">SAMPLE</option>
+            </select>
+            <div class="err" id="outTypeErr"></div>
+          </div>
+
+          <!-- MRP (only shown for FG) -->
+          <div class="field full" id="outMrpField" style="display:none;">
+            <label for="outMrp">MRP <span class="opt">(optional)</span></label>
+            <input type="text" id="outMrp" inputmode="decimal"
+                   placeholder="0.00" autocomplete="off">
+            <div class="err" id="outMrpErr"></div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn primary" id="outSubmitBtn">Save OutWard Entry</button>
+            <button type="button" class="btn ghost" id="outResetBtn">Reset</button>
+          </div>
+
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 4 : HISTORY
+         ================================================================== -->
+    <section class="view" id="view-history">
+      <div class="card">
+        <div class="card-head">
+          <h2>History</h2>
+          <p class="sub">Browse InWard and OutWard logs, newest entries first.</p>
+        </div>
+
+        <div class="history-controls">
+          <div class="segmented" id="histSegmented">
+            <button type="button" class="seg active" data-view="inward">InWard</button>
+            <button type="button" class="seg"        data-view="outward">OutWard</button>
+          </div>
+
+          <div class="date-range">
+            <label>Start <input type="date" id="histStart" aria-label="Start date"></label>
+            <label>End <input type="date" id="histEnd" aria-label="End date"></label>
+            <button type="button" class="btn ghost sm" id="histClearDates">Clear</button>
+          </div>
+
+          <div class="pills" id="histPills">
+            <button type="button" class="pill active" data-type="ALL">All</button>
+            <button type="button" class="pill"        data-type="FG">FG</button>
+            <button type="button" class="pill"        data-type="SAMPLE">SAMPLE</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>TimeStamp</th>
+                <th>Item Name</th>
+                <th class="num">QTY</th>
+                <th>Product Type</th>
+              </tr>
+            </thead>
+            <tbody id="histBody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-foot" id="histFoot">Showing 0 records</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ====================================================================
+       IMAGE MODAL
+       ==================================================================== -->
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <h3 id="modalTitle">Design Image</h3>
+        <button type="button" class="icon-btn" id="modalClose" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-preview" id="modalPreview"></div>
+
+      <div class="modal-foot">
+        <div class="dropzone" id="modalDropzone">
+          <input type="file" id="modalFile" hidden>
+          <button type="button" class="btn primary" id="modalUploadBtn">Update Image</button>
+          <span class="hint">&hellip;or drag &amp; drop any file here (max 10&nbsp;MB)</span>
+        </div>
+        <div class="modal-progress" id="modalProgress">
+          <span class="spinner"></span> Uploading to Google Drive&hellip;
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="boot">
+    <div class="boot-inner">
+      <span class="boot-spinner"></span>
+      <span>Loading inventory&hellip;</span>
+    </div>
+  </div>
+
+  <div id="toastHost" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    var MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+    var MFG_DATE_SENTINEL = '__DATE__';
+    var MFG_LABELS = ['1+', '0-6', '6-12'];
+
+    var STATE = {
+      master:       [],
+      masterIndex:  Object.create(null),
+      dropDown:     [],
+      inWard:       [],
+      outWard:      [],
+      activeTab:    'master',
+      masterSearch: '',
+      historyView:  'inward',
+      historyType:  'ALL',
+      historyStart: '',
+      historyEnd:   '',
+      modalItem:    '',
+      busy:         false
+    };
+
+    var inState  = { item: '', imageUrl: '' };
+    var outState = { item: '' };
+
+    var inCombo  = null;
+    var outCombo = null;
+
+    function $(id) { return document.getElementById(id); }
+    function el(tag, cls, text) {
+      var node = document.createElement(tag);
+      if (cls) node.className = cls;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+    function clearErrors(ids) {
+      for (var i = 0; i < ids.length; i++) {
+        var node = $(ids[i]);
+        if (node) node.textContent = '';
+      }
+    }
+
+    function pad2(n) { return n < 10 ? '0' + n : String(n); }
+    function nowStamp() {
+      var d = new Date();
+      return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear() +
+             ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+    }
+    function isoToDisplay(iso) {
+      if (!iso) return '';
+      var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
+    }
+    function displayToIso(display) {
+      if (!display) return '';
+      var m = String(display).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      return m ? m[3] + '-' + m[2] + '-' + m[1] : '';
+    }
+    function parseStamp(value) {
+      if (!value) return 0;
+      var s = String(value).trim();
+      var m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+      if (m) {
+        return new Date(
+          Number(m[3]), Number(m[2]) - 1, Number(m[1]),
+          Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0)
+        ).getTime();
+      }
+      var d = new Date(s);
+      return isNaN(d.getTime()) ? 0 : d.getTime();
+    }
+    function parseQtyInput(raw) {
+      var s = String(raw == null ? '' : raw).trim();
+      if (!/^\d+$/.test(s)) return 0;
+      var n = parseInt(s, 10);
+      return n > 0 ? n : 0;
+    }
+    function isMfgLabel(v) { return MFG_LABELS.indexOf(v) !== -1; }
+
+    function validateMrpInput(raw) {
+      var s = String(raw == null ? '' : raw).trim().replace(/,/g, '');
+      if (!s) return { valid: true, value: '' };
+      if (!/^\d+(\.\d{1,2})?$/.test(s)) return { valid: false, value: '' };
+      return { valid: true, value: s };
+    }
+    function formatMrp(mrp) {
+      if (mrp === '' || mrp === null || mrp === undefined) return '';
+      var n = Number(mrp);
+      if (!isFinite(n)) return '';
+      return String(n);
+    }
+
+    function driveFileId(url) {
+      if (!url) return '';
+      var s = String(url).trim();
+      var m = s.match(/\/file\/d\/([A-Za-z0-9_-]{10,})/);
+      if (m) return m[1];
+      m = s.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+      if (m) return m[1];
+      m = s.match(/\/d\/([A-Za-z0-9_-]{10,})/);
+      if (m) return m[1];
+      return '';
+    }
+    function buildFallback(url) {
+      var box = el('div', 'img-fallback');
+      if (!url) {
+        box.appendChild(el('span', 'fb-text', 'No image'));
+        return box;
+      }
+      var m = String(url).match(/\.([a-z0-9]{2,5})(?:[?#]|$)/i);
+      box.appendChild(el('span', 'fb-ext', m ? m[1].toUpperCase() : 'FILE'));
+      return box;
+    }
+    function mountImage(container, url, opts) {
+      opts = opts || {};
+      container.innerHTML = '';
+      var raw = String(url == null ? '' : url).trim();
+      if (!raw) {
+        container.appendChild(buildFallback(''));
+        return;
+      }
+      var id        = driveFileId(raw);
+      var primary   = id ? 'https://drive.google.com/uc?export=view&id=' + id : raw;
+      var secondary = id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + (opts.size || 400) : '';
+      var img = document.createElement('img');
+      img.alt = opts.alt || 'Design file preview';
+      img.loading = opts.lazy === false ? 'eager' : 'lazy';
+      img.decoding = 'async';
+      var stage = 0;
+      img.addEventListener('error', function onError() {
+        if (stage === 0 && secondary) { stage = 1; img.src = secondary; return; }
+        if (img.parentNode) img.parentNode.removeChild(img);
+        container.appendChild(buildFallback(raw));
+      });
+      img.src = primary;
+      container.appendChild(img);
+    }
+
+    function toast(message, type) {
+      var host = $('toastHost');
+      if (!host) return;
+      var node = el('div', 'toast ' + (type === 'error' ? 'error' : 'success'), message);
+      host.appendChild(node);
+      setTimeout(function () {
+        node.classList.add('leaving');
+        setTimeout(function () {
+          if (node.parentNode) node.parentNode.removeChild(node);
+        }, 280);
+      }, 2600);
+    }
+
+    function createCombo(config) {
+      var input = config.input;
+      var list  = config.list;
+      var items = [], matches = [], active = -1, isOpen = false, selected = '';
+
+      function renderList(term) {
+        var q = String(term || '').trim().toLowerCase();
+        matches = q
+          ? items.filter(function (n) { return n.toLowerCase().indexOf(q) !== -1; })
+          : items.slice();
+        matches = matches.slice(0, 300);
+        active = -1;
+        list.innerHTML = '';
+        if (!matches.length) {
+          list.appendChild(el('div', 'combo-empty', 'No matching items'));
+        } else {
+          for (var i = 0; i < matches.length; i++) {
+            (function (name) {
+              var opt = el('div', 'combo-opt', name);
+              opt.addEventListener('mousedown', function (ev) {
+                ev.preventDefault();
+                choose(name);
+              });
+              list.appendChild(opt);
+            })(matches[i]);
+          }
+        }
+        list.classList.add('open');
+        isOpen = true;
+      }
+      function highlight() {
+        var nodes = list.querySelectorAll('.combo-opt');
+        for (var i = 0; i < nodes.length; i++) nodes[i].classList.toggle('active', i === active);
+        if (active >= 0 && nodes[active]) {
+          var node = nodes[active];
+          var top = node.offsetTop;
+          var bottom = top + node.offsetHeight;
+          if (top < list.scrollTop) list.scrollTop = top;
+          else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+        }
+      }
+      function choose(name) {
+        selected = name; input.value = name; hide(); config.onSelect(name);
+      }
+      function hide() { list.classList.remove('open'); isOpen = false; active = -1; }
+
+      input.addEventListener('focus', function () {
+        if (selected && input.value === selected) renderList('');
+        else renderList(input.value);
+      });
+      input.addEventListener('input', function () {
+        var typed = input.value;
+        if (selected && typed !== selected) { selected = ''; config.onSelect(''); }
+        renderList(typed);
+      });
+      input.addEventListener('keydown', function (ev) {
+        if (ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          if (!isOpen) { renderList(input.value); return; }
+          active = Math.min(active + 1, matches.length - 1); highlight();
+        } else if (ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          if (!isOpen) return;
+          active = Math.max(active - 1, 0); highlight();
+        } else if (ev.key === 'Enter') {
+          if (isOpen && active >= 0 && matches[active]) { ev.preventDefault(); choose(matches[active]); }
+          else if (isOpen && matches.length === 1) { ev.preventDefault(); choose(matches[0]); }
+        } else if (ev.key === 'Escape') { hide(); }
+        else if (ev.key === 'Tab') { hide(); }
+      });
+      input.addEventListener('blur', function () { setTimeout(hide, 120); });
+      document.addEventListener('mousedown', function (ev) {
+        if (!isOpen) return;
+        if (ev.target === input) return;
+        if (list.contains(ev.target)) return;
+        hide();
+      });
+
+      return {
+        setItems: function (arr) { items = (arr || []).slice(); },
+        getValue: function () { return selected; },
+        clear: function () { selected = ''; input.value = ''; hide(); },
+        focus: function () { input.focus(); }
+      };
+    }
+
+    function setLiveStockEl(node, value) {
+      if (!node) return;
+      node.innerHTML = '';
+      node.classList.remove('pos', 'zero');
+      if (value === null || value === undefined || value === '') {
+        node.appendChild(el('span', 'dot'));
+        node.appendChild(el('span', 'ro-value', '\u2014'));
+        return;
+      }
+      var n = Number(value);
+      if (!isFinite(n)) n = 0;
+      node.classList.add(n > 0 ? 'pos' : 'zero');
+      node.appendChild(el('span', 'dot'));
+      node.appendChild(el('span', 'ro-value', String(n)));
+    }
+
+    function rebuildIndex() {
+      STATE.masterIndex = Object.create(null);
+      for (var i = 0; i < STATE.master.length; i++) {
+        var row = STATE.master[i];
+        STATE.masterIndex[row.itemName.toLowerCase()] = row;
+      }
+    }
+
+    function applyData(res) {
+      STATE.master = (res.master || []).map(function (r) {
+        return {
+          itemName:   String(r.itemName || ''),
+          mfgDate:    String(r.mfgDate || ''),
+          image:      String(r.image || ''),
+          currentQty: Number(r.currentQty || 0),
+          liveStock:  Number(r.liveStock || 0),
+          mrp:        r.mrp === '' || r.mrp === null || r.mrp === undefined ? '' : Number(r.mrp)
+        };
+      });
+      STATE.dropDown = (res.dropDown || []).map(function (n) { return String(n); });
+      STATE.inWard = (res.inWard || []).map(function (r) {
+        return {
+          timestamp:   String(r.timestamp || ''),
+          itemName:    String(r.itemName || ''),
+          mfgDate:     String(r.mfgDate || ''),
+          qty:         Number(r.qty || 0),
+          productType: String(r.productType || ''),
+          image:       String(r.image || ''),
+          mrp:         r.mrp === '' || r.mrp === null || r.mrp === undefined ? '' : Number(r.mrp)
+        };
+      });
+      STATE.outWard = (res.outWard || []).map(function (r) {
+        return {
+          timestamp:   String(r.timestamp || ''),
+          itemName:    String(r.itemName || ''),
+          qty:         Number(r.qty || 0),
+          productType: String(r.productType || ''),
+          mrp:         r.mrp === '' || r.mrp === null || r.mrp === undefined ? '' : Number(r.mrp)
+        };
+      });
+      rebuildIndex();
+      if (inCombo)  inCombo.setItems(STATE.dropDown);
+      if (outCombo) outCombo.setItems(STATE.dropDown);
+      renderMaster();
+      renderHistory();
+      renderFormImage();
+      syncOutLiveStock();
+      updateInMrpVisibility();
+      updateOutMrpVisibility();
+    }
+
+    function loadAll() {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        $('boot').classList.add('hidden');
+        toast('Open this page from the Google Apps Script web app URL.', 'error');
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(function (res) {
+          $('boot').classList.add('hidden');
+          if (!res || !res.ok) {
+            toast((res && res.error) || 'Could not load data from the spreadsheet.', 'error');
+            return;
+          }
+          applyData(res);
+        })
+        .withFailureHandler(function (err) {
+          $('boot').classList.add('hidden');
+          toast((err && err.message) || 'Could not load data from the spreadsheet.', 'error');
+        })
+        .getInitialData();
+    }
+
+    function switchTab(name) {
+      STATE.activeTab = name;
+      var tabs = document.querySelectorAll('.tab');
+      for (var i = 0; i < tabs.length; i++) {
+        tabs[i].classList.toggle('active', tabs[i].getAttribute('data-tab') === name);
+      }
+      var views = document.querySelectorAll('.view');
+      for (var j = 0; j < views.length; j++) {
+        views[j].classList.toggle('active', views[j].id === 'view-' + name);
+      }
+      if (name === 'master')  renderMaster();
+      if (name === 'history') renderHistory();
+      if (name === 'inward')  { renderFormImage(); updateInMrpVisibility(); }
+      if (name === 'outward') { syncOutLiveStock(); updateOutMrpVisibility(); }
+    }
+
+    /* ======================================================================
+       MASTER DATA TABLE
+       ====================================================================== */
+    function renderMaster() {
+      var tbody = $('masterBody');
+      var query = STATE.masterSearch.trim().toLowerCase();
+      var rows = STATE.master.filter(function (r) {
+        return !query || r.itemName.toLowerCase().indexOf(query) !== -1;
+      });
+
+      tbody.innerHTML = '';
+
+      if (!rows.length) {
+        var emptyTr = el('tr', 'empty-row');
+        var emptyTd = el('td', null,
+          STATE.master.length
+            ? 'No items match your search.'
+            : 'No items found in Master_Data.');
+        emptyTd.colSpan = 6;
+        emptyTr.appendChild(emptyTd);
+        tbody.appendChild(emptyTr);
+        $('masterFoot').textContent = 'Showing 0 of ' + STATE.master.length + ' items';
+        return;
+      }
+
+      var frag = document.createDocumentFragment();
+
+      for (var i = 0; i < rows.length; i++) {
+        (function (row) {
+          var tr = document.createElement('tr');
+
+          tr.appendChild(el('td', 'cell-name', row.itemName));
+
+          /* Manufacture Date */
+          var tdDate = el('td');
+          var mfgSelect = document.createElement('select');
+          mfgSelect.className = 'mfg-select';
+          mfgSelect.setAttribute('aria-label', 'Manufacture date for ' + row.itemName);
+          [
+            { value: '',                label: '\u2014' },
+            { value: '1+',              label: '1+' },
+            { value: '0-6',             label: '0-6' },
+            { value: '6-12',            label: '6-12' },
+            { value: MFG_DATE_SENTINEL, label: 'Date' }
+          ].forEach(function (o) {
+            var opt = document.createElement('option');
+            opt.value = o.value;
+            opt.textContent = o.label;
+            mfgSelect.appendChild(opt);
+          });
+
+          var mfgDateInput = document.createElement('input');
+          mfgDateInput.type = 'date';
+          mfgDateInput.className = 'mfg-date';
+          mfgDateInput.style.display = 'none';
+
+          var currentMfg = String(row.mfgDate || '').trim();
+          if (!currentMfg) mfgSelect.value = '';
+          else if (isMfgLabel(currentMfg)) mfgSelect.value = currentMfg;
+          else {
+            mfgSelect.value = MFG_DATE_SENTINEL;
+            mfgDateInput.value = displayToIso(currentMfg);
+            mfgDateInput.style.display = '';
+          }
+
+          mfgSelect.addEventListener('change', function () {
+            handleMasterMfgSelectChange(row, mfgSelect, mfgDateInput);
+          });
+          mfgDateInput.addEventListener('change', function () {
+            handleMasterMfgDateChange(row, mfgSelect, mfgDateInput);
+          });
+
+          tdDate.appendChild(mfgSelect);
+          tdDate.appendChild(mfgDateInput);
+          tr.appendChild(tdDate);
+
+          /* Design Image */
+          var tdImage = el('td');
+          var thumbBtn = document.createElement('button');
+          thumbBtn.type = 'button';
+          thumbBtn.className = 'thumb-btn';
+          thumbBtn.title = row.image ? 'Preview / update design image' : 'Upload design image';
+          mountImage(thumbBtn, row.image, { size: 200, alt: row.itemName });
+          thumbBtn.addEventListener('click', function () { openModal(row.itemName); });
+          tdImage.appendChild(thumbBtn);
+          tr.appendChild(tdImage);
+
+          /* Current QTY */
+          tr.appendChild(el('td', 'num', String(row.currentQty)));
+
+          /* Live Stock */
+          var tdLive = el('td', 'num');
+          var badge = el('span',
+            'stock-badge ' + (Number(row.liveStock) > 0 ? 'pos' : 'neg'),
+            String(row.liveStock));
+          tdLive.appendChild(badge);
+          tr.appendChild(tdLive);
+
+          /* MRP — editable input */
+          var tdMrp = el('td', 'num');
+          var mrpInput = document.createElement('input');
+          mrpInput.type = 'text';
+          mrpInput.className = 'mrp-cell';
+          mrpInput.inputMode = 'decimal';
+          mrpInput.placeholder = '\u2014';
+          mrpInput.value = row.mrp === '' || row.mrp === null || row.mrp === undefined ? '' : String(row.mrp);
+          mrpInput.setAttribute('aria-label', 'MRP for ' + row.itemName);
+
+          mrpInput.addEventListener('blur', function () { commitMasterMrp(row, mrpInput); });
+          mrpInput.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter') { ev.preventDefault(); mrpInput.blur(); }
+            else if (ev.key === 'Escape') {
+              mrpInput.value = row.mrp === '' || row.mrp === null || row.mrp === undefined ? '' : String(row.mrp);
+              mrpInput.blur();
+            }
+          });
+
+          tdMrp.appendChild(mrpInput);
+          tr.appendChild(tdMrp);
+
+          frag.appendChild(tr);
+        })(rows[i]);
+      }
+
+      tbody.appendChild(frag);
+      $('masterFoot').textContent =
+        'Showing ' + rows.length + ' of ' + STATE.master.length + ' items';
+    }
+
+    /* --- Manufacture Date handlers --- */
+    function handleMasterMfgSelectChange(row, select, dateInput) {
+      var val = select.value;
+
+      if (val === MFG_DATE_SENTINEL) {
+        dateInput.style.display = '';
+        if (row.mfgDate && !isMfgLabel(row.mfgDate)) {
+          dateInput.value = displayToIso(row.mfgDate);
+        } else {
+          dateInput.value = '';
+        }
+        dateInput.focus();
+        if (typeof dateInput.showPicker === 'function') {
+          try { dateInput.showPicker(); } catch (e) { /* ignore */ }
+        }
+        return;
+      }
+
+      dateInput.style.display = 'none';
+      dateInput.value = '';
+      commitMasterMfg(row, select, dateInput, val);
+    }
+
+    function handleMasterMfgDateChange(row, select, dateInput) {
+      var iso = dateInput.value || '';
+      if (!iso) return;
+      commitMasterMfg(row, select, dateInput, iso);
+    }
+
+    function commitMasterMfg(row, select, dateInput, value) {
+      var prevMfg = row.mfgDate;
+      var prevSelect = select.value;
+      var prevDateVal = dateInput.value;
+
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        row.mfgDate = isoToDisplay(value);
+      } else {
+        row.mfgDate = value;
+      }
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.ok) {
+            row.mfgDate = prevMfg;
+            select.value = prevSelect;
+            dateInput.value = prevDateVal;
+            toast((res && res.error) || 'Could not update the value.', 'error');
+            return;
+          }
+          row.mfgDate = res.mfgDate || '';
+          if (row.mfgDate && !isMfgLabel(row.mfgDate)) {
+            select.value = MFG_DATE_SENTINEL;
+            dateInput.style.display = '';
+            dateInput.value = displayToIso(row.mfgDate);
+          } else {
+            select.value = row.mfgDate || '';
+            dateInput.style.display = 'none';
+            dateInput.value = '';
+          }
+          toast('Manufacture date updated.');
+        })
+        .withFailureHandler(function (err) {
+          row.mfgDate = prevMfg;
+          select.value = prevSelect;
+          dateInput.value = prevDateVal;
+          toast((err && err.message) || 'Could not update the value.', 'error');
+        })
+        .updateManufactureDate(row.itemName, value);
+    }
+
+    /* --- MRP handler (Master Data tab) --- */
+    function commitMasterMrp(row, input) {
+      var raw = input.value.trim();
+      var prevMrp = row.mrp;
+
+      var check = validateMrpInput(raw);
+      if (!check.valid) {
+        input.value = (prevMrp === '' || prevMrp === null || prevMrp === undefined) ? '' : String(prevMrp);
+        toast('Invalid MRP value.', 'error');
+        return;
+      }
+
+      var newValue = check.value;
+      var newNormalized = newValue === '' ? '' : Number(newValue);
+
+      if (String(prevMrp === '' ? '' : prevMrp) === String(newNormalized === '' ? '' : newNormalized)) {
+        input.value = newNormalized === '' ? '' : String(newNormalized);
+        return;
+      }
+
+      row.mrp = newNormalized;
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.ok) {
+            row.mrp = prevMrp;
+            input.value = (prevMrp === '' || prevMrp === null || prevMrp === undefined) ? '' : String(prevMrp);
+            toast((res && res.error) || 'Could not update MRP.', 'error');
+            return;
+          }
+          row.mrp = res.mrp;
+          input.value = res.mrp === '' || res.mrp === null || res.mrp === undefined ? '' : String(res.mrp);
+          /* Reflect the new value in InWard/OutWard forms if this item is selected */
+          if (inState.item && inState.item.toLowerCase() === row.itemName.toLowerCase()) {
+            populateInMrp();
+          }
+          if (outState.item && outState.item.toLowerCase() === row.itemName.toLowerCase()) {
+            populateOutMrp();
+          }
+          toast('MRP updated.');
+        })
+        .withFailureHandler(function (err) {
+          row.mrp = prevMrp;
+          input.value = (prevMrp === '' || prevMrp === null || prevMrp === undefined) ? '' : String(prevMrp);
+          toast((err && err.message) || 'Could not update MRP.', 'error');
+        })
+        .updateMRP(row.itemName, newValue);
+    }
+
+    /* ======================================================================
+       IMAGE MODAL
+       ====================================================================== */
+    function openModal(itemName) {
+      STATE.modalItem = String(itemName || '');
+      $('modalTitle').textContent = STATE.modalItem + ' \u2014 Design Image';
+      refreshModalPreview();
+      $('modalBackdrop').classList.add('open');
+      $('modalBackdrop').setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeModal() {
+      $('modalBackdrop').classList.remove('open');
+      $('modalBackdrop').setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      STATE.modalItem = '';
+      setUploading(false);
+    }
+    function refreshModalPreview() {
+      var host = $('modalPreview');
+      host.innerHTML = '';
+      if (!STATE.modalItem) return;
+      var row = STATE.masterIndex[STATE.modalItem.toLowerCase()];
+      var url = row ? row.image : '';
+      if (!url) {
+        host.appendChild(el('div', 'preview-empty', 'No design file uploaded yet.'));
+        return;
+      }
+      var wrap = el('div', 'preview-wrap');
+      mountImage(wrap, url, { size: 1200, alt: STATE.modalItem, lazy: false });
+      host.appendChild(wrap);
+      var link = document.createElement('a');
+      link.className = 'preview-link';
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Open in Google Drive \u2197';
+      host.appendChild(link);
+    }
+    function setUploading(on) {
+      var progress = $('modalProgress');
+      var btn = $('modalUploadBtn');
+      progress.classList.toggle('on', !!on);
+      btn.disabled = !!on;
+      btn.textContent = on ? 'Uploading\u2026' : 'Update Image';
+    }
+    function readFileAsBase64(file) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function () {
+          var result = String(reader.result || '');
+          var comma = result.indexOf(',');
+          resolve(comma >= 0 ? result.slice(comma + 1) : result);
+        };
+        reader.onerror = function () { reject(new Error('Could not read the selected file.')); };
+        reader.readAsDataURL(file);
+      });
+    }
+    function handleFile(file) {
+      if (!file) return;
+      if (STATE.busy) { toast('An upload is already in progress.', 'error'); return; }
+      if (!STATE.modalItem) { toast('No item selected.', 'error'); return; }
+      if (file.size > MAX_UPLOAD_BYTES) { toast('File is too large. Maximum size is 10 MB.', 'error'); return; }
+
+      STATE.busy = true;
+      setUploading(true);
+
+      var targetItem = STATE.modalItem;
+      readFileAsBase64(file)
+        .then(function (base64) {
+          google.script.run
+            .withSuccessHandler(function (res) {
+              STATE.busy = false;
+              setUploading(false);
+              if (!res || !res.ok) {
+                toast((res && res.error) || 'Upload failed.', 'error');
+                return;
+              }
+              applyImageUpdate(res.itemName, res.url);
+              toast('Design image updated.');
+            })
+            .withFailureHandler(function (err) {
+              STATE.busy = false;
+              setUploading(false);
+              toast((err && err.message) || 'Upload failed.', 'error');
+            })
+            .uploadImage({
+              itemName: targetItem,
+              fileName: file.name || 'upload',
+              mimeType: file.type || 'application/octet-stream',
+              base64:   base64
+            });
+        })
+        .catch(function (err) {
+          STATE.busy = false;
+          setUploading(false);
+          toast(err.message || 'Could not read the selected file.', 'error');
+        });
+    }
+    function applyImageUpdate(itemName, url) {
+      var key = String(itemName || '').toLowerCase();
+      var row = STATE.masterIndex[key];
+      if (row) row.image = url;
+      if (inState.item && inState.item.toLowerCase() === key) {
+        inState.imageUrl = url;
+        renderFormImage();
+      }
+      renderMaster();
+      if (STATE.modalItem && STATE.modalItem.toLowerCase() === key) refreshModalPreview();
+    }
+
+    /* ======================================================================
+       INWARD FORM
+       ====================================================================== */
+    function onInItemSelect(name) {
+      inState.item = name || '';
+      var row = inState.item ? STATE.masterIndex[inState.item.toLowerCase()] : null;
+      inState.imageUrl = row ? (row.image || '') : '';
+      setLiveStockEl($('inLiveStock'), row ? row.liveStock : null);
+      $('inItemErr').textContent = '';
+      renderFormImage();
+      updateInMrpVisibility();
+    }
+    function renderFormImage() {
+      var btn  = $('inImageBtn');
+      var meta = $('inImageMeta');
+      if (!btn || !meta) return;
+      if (!inState.item) {
+        btn.innerHTML = '';
+        btn.appendChild(el('span', 'thumb-empty', 'No image'));
+        meta.textContent = 'Select an item to load its design image.';
+        return;
+      }
+      if (!inState.imageUrl) {
+        btn.innerHTML = '';
+        btn.appendChild(el('span', 'thumb-empty', 'No image'));
+        meta.textContent = 'No design image on file. Click to upload one.';
+        return;
+      }
+      mountImage(btn, inState.imageUrl, { size: 300, alt: inState.item });
+      meta.textContent = 'Click the image to preview or replace the design file.';
+    }
+
+    function onInMfgSelectChange() {
+      var sel = $('inMfgSelect');
+      var dateInput = $('inMfgDate');
+      if (sel.value === MFG_DATE_SENTINEL) {
+        dateInput.style.display = '';
+        dateInput.focus();
+      } else {
+        dateInput.style.display = 'none';
+        dateInput.value = '';
+      }
+    }
+    function collectInMfgValue() {
+      var selVal = $('inMfgSelect').value;
+      if (selVal === MFG_DATE_SENTINEL) {
+        var iso = $('inMfgDate').value || '';
+        return { payload: iso, display: iso ? isoToDisplay(iso) : '' };
+      }
+      return { payload: selVal || '', display: selVal || '' };
+    }
+
+    function updateInMrpVisibility() {
+      var productType = $('inType').value;
+      var field = $('inMrpField');
+      if (productType === 'FG') {
+        field.style.display = '';
+        populateInMrp();
+      } else {
+        field.style.display = 'none';
+        $('inMrp').value = '';
+        $('inMrpErr').textContent = '';
+      }
+    }
+    function populateInMrp() {
+      var row = inState.item ? STATE.masterIndex[inState.item.toLowerCase()] : null;
+      if (row && row.mrp !== '' && row.mrp !== null && row.mrp !== undefined) {
+        $('inMrp').value = String(row.mrp);
+      } else {
+        $('inMrp').value = '';
+      }
+    }
+
+    function resetInWardForm() {
+      inState.item = '';
+      inState.imageUrl = '';
+      if (inCombo) inCombo.clear();
+      $('inMfgSelect').value = '';
+      $('inMfgDate').value = '';
+      $('inMfgDate').style.display = 'none';
+      $('inQty').value = '';
+      $('inType').value = '';
+      $('inMrp').value = '';
+      $('inMrpField').style.display = 'none';
+      setLiveStockEl($('inLiveStock'), null);
+      renderFormImage();
+      clearErrors(['inItemErr', 'inQtyErr', 'inTypeErr', 'inMrpErr']);
+    }
+
+    function rollbackInWard(record, row, prevLive, prevMrp) {
+      var idx = STATE.inWard.indexOf(record);
+      if (idx >= 0) STATE.inWard.splice(idx, 1);
+      if (row) {
+        if (prevLive !== null && prevLive !== undefined) row.liveStock = prevLive;
+        if (prevMrp !== undefined) row.mrp = prevMrp;
+      }
+      renderMaster();
+      renderHistory();
+      syncOutLiveStock();
+    }
+
+    function submitInWard(ev) {
+      ev.preventDefault();
+      clearErrors(['inItemErr', 'inQtyErr', 'inTypeErr', 'inMrpErr']);
+
+      var itemName    = inState.item || '';
+      var qty         = parseQtyInput($('inQty').value);
+      var productType = $('inType').value;
+
+      var hasError = false;
+
+      if (!itemName) { $('inItemErr').textContent = 'Please select an item.'; hasError = true; }
+      if (!qty)      { $('inQtyErr').textContent = 'Enter a whole number greater than 0.'; hasError = true; }
+      if (!productType) { $('inTypeErr').textContent = 'Select a product type.'; hasError = true; }
+
+      var mrp = '';
+      if (productType === 'FG') {
+        var check = validateMrpInput($('inMrp').value);
+        if (!check.valid) { $('inMrpErr').textContent = 'Enter a valid MRP (e.g. 99.99).'; hasError = true; }
+        else mrp = check.value;
+      }
+
+      if (hasError) return;
+
+      var mfg = collectInMfgValue();
+
+      var payload = {
+        itemName:    itemName,
+        qty:         qty,
+        productType: productType,
+        mfgDate:     mfg.payload,
+        imageUrl:    inState.imageUrl || '',
+        mrp:         mrp
+      };
+
+      var tempRecord = {
+        timestamp:   nowStamp(),
+        itemName:    itemName,
+        mfgDate:     mfg.display,
+        qty:         qty,
+        productType: productType,
+        image:       inState.imageUrl || '',
+        mrp:         mrp === '' ? '' : Number(mrp)
+      };
+
+      STATE.inWard.push(tempRecord);
+
+      var row = STATE.masterIndex[itemName.toLowerCase()];
+      var prevLive = row ? row.liveStock : null;
+      var prevMrp = row ? row.mrp : '';
+      if (row) row.liveStock = Number(row.liveStock || 0) + qty;
+      if (row && mrp !== '') row.mrp = Number(mrp);
+
+      renderMaster();
+      renderHistory();
+      syncOutLiveStock();
+
+      resetInWardForm();
+      toast('InWard entry saved.');
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.ok) {
+            rollbackInWard(tempRecord, row, prevLive, prevMrp);
+            toast((res && res.error) || 'Could not save the InWard entry.', 'error');
+            return;
+          }
+          var idx = STATE.inWard.indexOf(tempRecord);
+          if (idx >= 0) STATE.inWard[idx] = res.record;
+          if (row && typeof res.liveStock === 'number') row.liveStock = res.liveStock;
+          if (row && res.record && res.record.mrp !== '' && res.record.mrp !== null && res.record.mrp !== undefined) {
+            row.mrp = res.record.mrp;
+          }
+          renderMaster();
+          renderHistory();
+          syncOutLiveStock();
+        })
+        .withFailureHandler(function (err) {
+          rollbackInWard(tempRecord, row, prevLive, prevMrp);
+          toast((err && err.message) || 'Could not save the InWard entry.', 'error');
+        })
+        .submitInWard(payload);
+    }
+
+    /* ======================================================================
+       OUTWARD FORM
+       ====================================================================== */
+    function onOutItemSelect(name) {
+      outState.item = name || '';
+      $('outItemErr').textContent = '';
+      var row = outState.item ? STATE.masterIndex[outState.item.toLowerCase()] : null;
+      setLiveStockEl($('outLiveStock'), row ? row.liveStock : null);
+      updateOutMrpVisibility();
+    }
+    function syncOutLiveStock() {
+      if (!outState.item) return;
+      var row = STATE.masterIndex[outState.item.toLowerCase()];
+      if (row) setLiveStockEl($('outLiveStock'), row.liveStock);
+    }
+
+    function updateOutMrpVisibility() {
+      var productType = $('outType').value;
+      var field = $('outMrpField');
+      if (productType === 'FG') {
+        field.style.display = '';
+        populateOutMrp();
+      } else {
+        field.style.display = 'none';
+        $('outMrp').value = '';
+        $('outMrpErr').textContent = '';
+      }
+    }
+    function populateOutMrp() {
+      var row = outState.item ? STATE.masterIndex[outState.item.toLowerCase()] : null;
+      if (row && row.mrp !== '' && row.mrp !== null && row.mrp !== undefined) {
+        $('outMrp').value = String(row.mrp);
+      } else {
+        $('outMrp').value = '';
+      }
+    }
+
+    function resetOutWardForm() {
+      outState.item = '';
+      if (outCombo) outCombo.clear();
+      $('outQty').value = '';
+      $('outType').value = '';
+      $('outMrp').value = '';
+      $('outMrpField').style.display = 'none';
+      setLiveStockEl($('outLiveStock'), null);
+      clearErrors(['outItemErr', 'outQtyErr', 'outTypeErr', 'outMrpErr']);
+    }
+
+    function rollbackOutWard(record, row, prevLive, prevMrp) {
+      var idx = STATE.outWard.indexOf(record);
+      if (idx >= 0) STATE.outWard.splice(idx, 1);
+      if (row) {
+        if (prevLive !== null && prevLive !== undefined) row.liveStock = prevLive;
+        if (prevMrp !== undefined) row.mrp = prevMrp;
+      }
+      renderMaster();
+      renderHistory();
+      syncOutLiveStock();
+    }
+
+    function submitOutWard(ev) {
+      ev.preventDefault();
+      clearErrors(['outItemErr', 'outQtyErr', 'outTypeErr', 'outMrpErr']);
+
+      var itemName    = outState.item || '';
+      var qty         = parseQtyInput($('outQty').value);
+      var productType = $('outType').value;
+
+      var hasError = false;
+      if (!itemName) { $('outItemErr').textContent = 'Please select an item.'; hasError = true; }
+      if (!qty)      { $('outQtyErr').textContent = 'Enter a whole number greater than 0.'; hasError = true; }
+      if (!productType) { $('outTypeErr').textContent = 'Select a product type.'; hasError = true; }
+
+      var mrp = '';
+      if (productType === 'FG') {
+        var check = validateMrpInput($('outMrp').value);
+        if (!check.valid) { $('outMrpErr').textContent = 'Enter a valid MRP (e.g. 99.99).'; hasError = true; }
+        else mrp = check.value;
+      }
+
+      if (hasError) return;
+
+      var payload = {
+        itemName:    itemName,
+        qty:         qty,
+        productType: productType,
+        mrp:         mrp
+      };
+
+      var tempRecord = {
+        timestamp:   nowStamp(),
+        itemName:    itemName,
+        qty:         qty,
+        productType: productType,
+        mrp:         mrp === '' ? '' : Number(mrp)
+      };
+
+      STATE.outWard.push(tempRecord);
+
+      var row = STATE.masterIndex[itemName.toLowerCase()];
+      var prevLive = row ? row.liveStock : null;
+      var prevMrp = row ? row.mrp : '';
+      if (row) row.liveStock = Number(row.liveStock || 0) - qty;
+      if (row && mrp !== '') row.mrp = Number(mrp);
+
+      renderMaster();
+      renderHistory();
+      syncOutLiveStock();
+
+      resetOutWardForm();
+      toast('OutWard entry saved.');
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || !res.ok) {
+            rollbackOutWard(tempRecord, row, prevLive, prevMrp);
+            toast((res && res.error) || 'Could not save the OutWard entry.', 'error');
+            return;
+          }
+          var idx = STATE.outWard.indexOf(tempRecord);
+          if (idx >= 0) STATE.outWard[idx] = res.record;
+          if (row && typeof res.liveStock === 'number') row.liveStock = res.liveStock;
+          if (row && res.record && res.record.mrp !== '' && res.record.mrp !== null && res.record.mrp !== undefined) {
+            row.mrp = res.record.mrp;
+          }
+          renderMaster();
+          renderHistory();
+          syncOutLiveStock();
+        })
+        .withFailureHandler(function (err) {
+          rollbackOutWard(tempRecord, row, prevLive, prevMrp);
+          toast((err && err.message) || 'Could not save the OutWard entry.', 'error');
+        })
+        .submitOutWard(payload);
+    }
+
+    /* ======================================================================
+       HISTORY
+       ====================================================================== */
+    function renderHistory() {
+      var tbody = $('histBody');
+      var isInward = STATE.historyView === 'inward';
+      var source = isInward ? STATE.inWard : STATE.outWard;
+
+      var startTs = STATE.historyStart
+        ? new Date(STATE.historyStart + 'T00:00:00').getTime()
+        : null;
+      var endTs = STATE.historyEnd
+        ? new Date(STATE.historyEnd + 'T23:59:59').getTime()
+        : null;
+      var typeFilter = STATE.historyType;
+
+      var rows = source.filter(function (r) {
+        if (typeFilter !== 'ALL' &&
+            String(r.productType || '').toUpperCase() !== typeFilter) return false;
+        var ts = parseStamp(r.timestamp);
+        if (startTs !== null && ts < startTs) return false;
+        if (endTs !== null && ts > endTs) return false;
+        return true;
+      });
+
+      rows.sort(function (a, b) {
+        return parseStamp(b.timestamp) - parseStamp(a.timestamp);
+      });
+
+      tbody.innerHTML = '';
+
+      if (!rows.length) {
+        var emptyTr = el('tr', 'empty-row');
+        var emptyTd = el('td', null, 'No records match the current filters.');
+        emptyTd.colSpan = 4;
+        emptyTr.appendChild(emptyTd);
+        tbody.appendChild(emptyTr);
+        $('histFoot').textContent = 'Showing 0 records';
+        return;
+      }
+
+      var frag = document.createDocumentFragment();
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        var tr = document.createElement('tr');
+        tr.appendChild(el('td', 'cell-mono', r.timestamp || '\u2014'));
+        tr.appendChild(el('td', 'cell-name', r.itemName || '\u2014'));
+        tr.appendChild(el('td', 'num', String(r.qty)));
+        tr.appendChild(el('td', null, r.productType || '\u2014'));
+        frag.appendChild(tr);
+      }
+      tbody.appendChild(frag);
+      $('histFoot').textContent =
+        'Showing ' + rows.length + ' of ' + source.length + ' records';
+    }
+
+    /* ======================================================================
+       EVENT BINDING
+       ====================================================================== */
+    function buildCombos() {
+      inCombo = createCombo({
+        input:    $('inItemInput'),
+        list:     $('inItemList'),
+        onSelect: onInItemSelect
+      });
+      outCombo = createCombo({
+        input:    $('outItemInput'),
+        list:     $('outItemList'),
+        onSelect: onOutItemSelect
+      });
+    }
+
+    function bindEvents() {
+      var tabs = document.querySelectorAll('.tab');
+      for (var i = 0; i < tabs.length; i++) {
+        (function (btn) {
+          btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-tab')); });
+        })(tabs[i]);
+      }
+
+      $('masterSearch').addEventListener('input', function () {
+        STATE.masterSearch = this.value;
+        renderMaster();
+      });
+
+      /* InWard */
+      $('inwardForm').addEventListener('submit', submitInWard);
+      $('inResetBtn').addEventListener('click', resetInWardForm);
+
+      $('inQty').addEventListener('input', function () {
+        this.value = this.value.replace(/[^0-9]/g, '');
+        $('inQtyErr').textContent = '';
+      });
+
+      $('inType').addEventListener('change', function () {
+        $('inTypeErr').textContent = '';
+        updateInMrpVisibility();
+      });
+
+      $('inMrp').addEventListener('input', function () {
+        $('inMrpErr').textContent = '';
+      });
+
+      $('inMfgSelect').addEventListener('change', onInMfgSelectChange);
+
+      $('inImageBtn').addEventListener('click', function () {
+        if (!inState.item) { toast('Select an item first.', 'error'); return; }
+        openModal(inState.item);
+      });
+
+      /* OutWard */
+      $('outwardForm').addEventListener('submit', submitOutWard);
+      $('outResetBtn').addEventListener('click', resetOutWardForm);
+
+      $('outQty').addEventListener('input', function () {
+        this.value = this.value.replace(/[^0-9]/g, '');
+        $('outQtyErr').textContent = '';
+      });
+
+      $('outType').addEventListener('change', function () {
+        $('outTypeErr').textContent = '';
+        updateOutMrpVisibility();
+      });
+
+      $('outMrp').addEventListener('input', function () {
+        $('outMrpErr').textContent = '';
+      });
+
+      /* History: view toggle */
+      $('histSegmented').addEventListener('click', function (ev) {
+        var btn = ev.target.closest('.seg');
+        if (!btn) return;
+        STATE.historyView = btn.getAttribute('data-view');
+        var segs = document.querySelectorAll('#histSegmented .seg');
+        for (var k = 0; k < segs.length; k++) {
+          segs[k].classList.toggle('active', segs[k] === btn);
+        }
+        renderHistory();
+      });
+
+      /* History: product type pills */
+      $('histPills').addEventListener('click', function (ev) {
+        var btn = ev.target.closest('.pill');
+        if (!btn) return;
+        STATE.historyType = btn.getAttribute('data-type');
+        var pills = document.querySelectorAll('#histPills .pill');
+        for (var k = 0; k < pills.length; k++) {
+          pills[k].classList.toggle('active', pills[k] === btn);
+        }
+        renderHistory();
+      });
+
+      /* History: date range */
+      $('histStart').addEventListener('change', function () {
+        STATE.historyStart = this.value;
+        renderHistory();
+      });
+      $('histEnd').addEventListener('change', function () {
+        STATE.historyEnd = this.value;
+        renderHistory();
+      });
+      $('histClearDates').addEventListener('click', function () {
+        STATE.historyStart = '';
+        STATE.historyEnd = '';
+        $('histStart').value = '';
+        $('histEnd').value = '';
+        renderHistory();
+      });
+
+      /* Modal */
+      $('modalClose').addEventListener('click', closeModal);
+      $('modalBackdrop').addEventListener('click', function (ev) {
+        if (ev.target === $('modalBackdrop')) closeModal();
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && $('modalBackdrop').classList.contains('open')) closeModal();
+      });
+
+      $('modalUploadBtn').addEventListener('click', function () {
+        $('modalFile').click();
+      });
+      $('modalFile').addEventListener('change', function () {
+        var file = this.files && this.files[0];
+        this.value = '';
+        if (file) handleFile(file);
+      });
+
+      var dropzone = $('modalDropzone');
+      ['dragenter', 'dragover'].forEach(function (type) {
+        dropzone.addEventListener(type, function (ev) {
+          ev.preventDefault();
+          dropzone.classList.add('drag');
+        });
+      });
+      ['dragleave', 'dragend', 'drop'].forEach(function (type) {
+        dropzone.addEventListener(type, function (ev) {
+          ev.preventDefault();
+          dropzone.classList.remove('drag');
+        });
+      });
+      dropzone.addEventListener('drop', function (ev) {
+        var dt = ev.dataTransfer;
+        if (!dt || !dt.files || !dt.files.length) return;
+        handleFile(dt.files[0]);
+      });
+
+      window.addEventListener('dragover', function (ev) { ev.preventDefault(); });
+      window.addEventListener('drop', function (ev) { ev.preventDefault(); });
+    }
+
+    function boot() {
+      buildCombos();
+      bindEvents();
+      setLiveStockEl($('inLiveStock'), null);
+      setLiveStockEl($('outLiveStock'), null);
+      renderFormImage();
+      $('inMrpField').style.display = 'none';
+      $('outMrpField').style.display = 'none';
+      loadAll();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot);
+    } else {
+      boot();
+    }
+
+  })();
+  </script>
+
+</body>
+</html>
